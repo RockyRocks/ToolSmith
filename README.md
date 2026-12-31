@@ -412,10 +412,18 @@ Test suites cover: protocol handling, command registry, input sanitization, rate
 
 ---
 
+## Support & Sponsorship
+
+ToolSmith is free and open source, built on inspiration from the open-source community. If it saves you time or tokens, consider supporting development via [GitHub Sponsors](https://github.com/sponsors/RockyRocks) (or clicking the **Sponsor** button above).
+
+---
+
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+Copyright (c) 2026 Rakesh Kumar Raparla
 
-**Attribution requirement:** If you use this MCP server or any part of its codebase in your project, you must give appropriate credit to the original author by including the following notice in your documentation or source:
+This project is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0-only`)** — see the [LICENSE](LICENSE) file for the full text.
 
-> ToolSmith by Rakesh Kumar Raparla — [github.com/RockyRocks/ToolSmith](https://github.com/RockyRocks/ToolSmith)
+If you modify ToolSmith or run a modified version as a network service, you must make your modified source code available under AGPL-3.0. Earlier commits published prior to this license change remain under the MIT License for those historical snapshots.
+
+For alternative commercial licensing inquiries, reach out via [GitHub](https://github.com/RockyRocks/ToolSmith/issues).
