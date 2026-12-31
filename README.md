@@ -1,10 +1,10 @@
 # ToolSmith
 
-<img src=".\images\Logo.png" align="right" width="120" alt="Project Logo" />
+<img src="./images/Logo.png" align="right" width="120" alt="ToolSmith Logo" />
 
 **Forge any tool. Scale any workflow.**
 
-An enterprise-grade **Model Context Protocol (MCP)** server implemented in C++20. It exposes LLM tools, prompt-driven skills, and remote server discovery over both HTTP and stdio transports, following the MCP JSON-RPC 2.0 specification.
+A fast, zero-bloat **Model Context Protocol (MCP)** server written in **C++20**. By default it advertises ≤ 12 native tools (hashline edits, workspace jail, compact build/test output) and keeps optional packs (`unity`, `unreal`, `jira`, `github`, `skills`, `llm`) out of `tools/list` until activated—cutting prompt overhead across Claude Code, Cursor, VS Code, Claude Desktop, and any LiteLLM-routed model.
 
 <br clear="right"/>
 
@@ -102,7 +102,7 @@ A shared-library C API (`toolsmith_capi`) exposes lifecycle, command, LLM, skill
 | **Linux** | Clang | 10+ |
 | **macOS** | Apple Clang (Xcode) | 14+ |
 
-> All platforms require **CMake 3.15+** and a compiler with **C++20** support.
+> All platforms require **CMake 3.16+** and a compiler with **C++20** support.
 
 ---
 
@@ -123,9 +123,10 @@ All fetched automatically via CMake `FetchContent`:
 
 | Library | Version | Purpose |
 | ------- | ------- | ------- |
-| [nlohmann/json](https://github.com/nlohmann/json) | 3.11.2 | JSON serialization |
+| [nlohmann/json](https://github.com/nlohmann/json) | 3.11.3 | JSON serialization |
 | [json-schema-validator](https://github.com/pboettch/json-schema-validator) | 2.3.0 | JSON Schema validation |
 | [cpp-httplib](https://github.com/yhirose/cpp-httplib) | 0.26.0 | HTTP client & server |
+| [subprocess.h](https://github.com/sheredom/subprocess.h) | pinned commit | Cross-platform subprocess execution |
 | [uWebSockets](https://github.com/uNetworking/uWebSockets) | 20.47.0 | Async WebSocket server (optional) |
 | [Google Test](https://github.com/google/googletest) | 1.14.0 | Unit testing (default) |
 | [Catch2](https://github.com/catchorg/Catch2) | 3.5.2 | Unit testing (alternative) |
@@ -140,7 +141,8 @@ All fetched automatically via CMake `FetchContent`:
 
 ```bash
 # Clone & configure
-cd MCP_Open
+git clone https://github.com/RockyRocks/ToolSmith.git
+cd ToolSmith
 cmake -B build -DCMAKE_BUILD_TYPE=Release
 
 # Build
@@ -172,7 +174,7 @@ docker compose up
 
 ### Pre-built Binaries
 
-Download platform archives from [GitHub Releases](../../releases). Extract and run `bin/toolsmith`.
+Pre-built platform archives will be published under [GitHub Releases](https://github.com/RockyRocks/ToolSmith/releases). For now, build from source or run via Docker above.
 
 ### CMake Options
 
@@ -186,6 +188,23 @@ Download platform archives from [GitHub Releases](../../releases). Extract and r
 
 ## Integrations
 
+### MCP Client Config (Cursor / Claude Desktop / VS Code)
+
+Add ToolSmith over stdio (`--stdio` is required for MCP stdio clients):
+
+```json
+{
+  "mcpServers": {
+    "toolsmith": {
+      "command": "/path/to/ToolSmith/build/toolsmith",
+      "args": ["--stdio", "--profile", "auto", "--workspace", "/path/to/your/project"]
+    }
+  }
+}
+```
+
+On Windows, point `"command"` to `"C:\\path\\to\\ToolSmith\\build\\Release\\toolsmith.exe"`.
+
 ### Claude Code
 
 Register the server with [Claude Code](https://claude.ai/code) so it is available as a tool source in your AI-assisted development workflow.
@@ -195,35 +214,35 @@ Register the server with [Claude Code](https://claude.ai/code) so it is availabl
 ##### Linux / macOS
 
 ```bash
-claude mcp add toolsmith -- /path/to/MCP_Open/build/toolsmith
+claude mcp add toolsmith -- /path/to/ToolSmith/build/toolsmith --stdio
 ```
 
 ##### Windows
 
 ```powershell
-claude mcp add toolsmith -- "C:\path\to\MCP_Open\build\Release\toolsmith.exe"
+claude mcp add toolsmith -- "C:\path\to\ToolSmith\build\Release\toolsmith.exe" --stdio
 ```
 
-With LiteLLM API keys (required for `llm` and `skill` tools):
+With LiteLLM API keys (required when activating `llm` or `skills` packs):
 
 ```bash
 # Linux / macOS
 claude mcp add toolsmith \
   --env ANTHROPIC_API_KEY=sk-ant-... \
   --env LITELLM_MASTER_KEY=sk-litellm-... \
-  -- /path/to/build/toolsmith
+  -- /path/to/ToolSmith/build/toolsmith --stdio
 
 # Windows
 claude mcp add toolsmith ^
   --env ANTHROPIC_API_KEY=sk-ant-... ^
   --env LITELLM_MASTER_KEY=sk-litellm-... ^
-  -- "C:\path\to\build\Release\toolsmith.exe"
+  -- "C:\path\to\ToolSmith\build\Release\toolsmith.exe" --stdio
 ```
 
 With MCP server API key (if `api_key` is set in `config/mcp_config.json`):
 
 ```bash
-claude mcp add toolsmith --env MCP_API_KEY=your-api-key -- /path/to/build/toolsmith
+claude mcp add toolsmith --env MCP_API_KEY=your-api-key -- /path/to/ToolSmith/build/toolsmith --stdio
 ```
 
 #### Scope Options
@@ -236,10 +255,10 @@ claude mcp add toolsmith --env MCP_API_KEY=your-api-key -- /path/to/build/toolsm
 
 ```bash
 # Share with team via source control
-claude mcp add --scope project toolsmith -- /path/to/build/toolsmith
+claude mcp add --scope project toolsmith -- /path/to/ToolSmith/build/toolsmith --stdio
 
 # Register globally for all projects
-claude mcp add --scope user toolsmith -- /path/to/build/toolsmith
+claude mcp add --scope user toolsmith -- /path/to/ToolSmith/build/toolsmith --stdio
 ```
 
 #### Verify
@@ -253,12 +272,14 @@ Or from within a Claude Code session: `/mcp`
 
 #### Available Tools After Registration
 
+Under default `--profile auto`, ToolSmith advertises the compact core set plus `catalog` / `activate` / `deactivate`. Pass `--profile all` or call `activate` to expose optional packs (`llm`, `skills`, `jira`, `unity`, `unreal`, `github`, etc.):
+
 | Tool | Example prompt |
 | ---- | -------------- |
-| `echo` | "Use the echo tool to test the MCP connection" |
-| `llm` | "Use the llm tool to summarize this file" |
-| `skill` | "Run the code_review skill on this function" |
-| `remote` | "Use the remote tool to query my other registered MCP servers" |
+| `read` / `edit` / `search` | "Use `search` to find `ProtocolHandler`, then patch it safely with `edit`" |
+| `project` / `git` / `build` / `test` / `diagnose` | "Run `build` and summarize compiler errors with `diagnose`" |
+| `catalog` / `activate` | "List available ToolSmith packs with `catalog` and activate `unity`" |
+| `llm` / `skill` / `remote` *(opt-in or `--profile all`)* | "Run the `code_review` skill on this function" |
 
 ---
 
@@ -339,14 +360,20 @@ Available plugins:
 
 | Plugin | Type | Description |
 | ------ | ---- | ----------- |
-| [`git-tools`](plugins/git-tools/) | Script | Git operations |
-| [`github-tools`](plugins/github-tools/) | Script | GitHub API integration |
-| [`github-actions`](plugins/github-actions/) | Script | GitHub Actions management |
-| [`desktop-notification`](plugins/desktop-notification/) | Native | Desktop notifications |
-| [`example-plugin`](plugins/example-plugin/) | Native | Reference plugin (ping + base64_encode) |
-| [`entrian-search`](plugins/entrian-search/) | Skill | Entrian source search |
-| [`everything-search`](plugins/everything-search/) | Skill | Everything file search |
-| [`jira-tools`](plugins/jira-tools/) | Skill | Jira issue details, JQL search, comments |
+| [`agent-memory`](plugins/agent-memory/) | Script | Persistent key-value memory store for cross-session agent context |
+| [`build-tools`](plugins/build-tools/) | Script | Build, test, and lint runners with structured output parsing |
+| [`desktop-notification`](plugins/desktop-notification/) | Native | Cross-platform desktop notifications (WinRT Toast, `notify-send`, `osascript`) |
+| [`entrian-search`](plugins/entrian-search/) | Skill | Full-text indexed code search via Entrian Source Search (`ess.exe`) |
+| [`everything-search`](plugins/everything-search/) | Skill | Instant file search via voidtools Everything (`es.exe`) |
+| [`example-plugin`](plugins/example-plugin/) | Native | Reference plugin (`ping` + `base64_encode`) |
+| [`filesystem-tools`](plugins/filesystem-tools/) | Script | File system operations: read, write, edit, list, search, mkdir, delete |
+| [`git-tools`](plugins/git-tools/) | Script | Git operations: status, changes, search, sync, reset, conflicts |
+| [`github-actions`](plugins/github-actions/) | Script | GitHub Actions CI: workflow status, logs, re-runs |
+| [`github-tools`](plugins/github-tools/) | Script | GitHub operations via `gh` CLI: PRs, issues, repo info |
+| [`jira-tools`](plugins/jira-tools/) | Script | Read-only Jira integration: issue details, JQL search, comments |
+| [`shell-tools`](plugins/shell-tools/) | Script | Shell command execution with timeout and background process management |
+| [`unity-tools`](plugins/unity-tools/) | Script | Unity3D tools: project info, build, test, asset search, log analysis, C# checks |
+| [`unreal-tools`](plugins/unreal-tools/) | Native | Unreal Engine tools: project info, build, test, asset search, log analysis, module info |
 
 ---
 
@@ -391,4 +418,4 @@ This project is licensed under the **MIT License** — see the [LICENSE](LICENSE
 
 **Attribution requirement:** If you use this MCP server or any part of its codebase in your project, you must give appropriate credit to the original author by including the following notice in your documentation or source:
 
-> ToolSmith by Rakesh Kumar Raparla — [github.com/rraparla](https://github.com/rraparla)
+> ToolSmith by Rakesh Kumar Raparla — [github.com/RockyRocks/ToolSmith](https://github.com/RockyRocks/ToolSmith)

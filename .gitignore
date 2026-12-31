@@ -35,6 +35,7 @@ tmpclaude-*
 *.userprefs
 .vs/
 
+# Build & staged outputs
 bin
 obj
 bin/
@@ -42,6 +43,7 @@ obj/
 *.local.json
 .vs/
 build*/
+dist/
 !plugins/build-tools/
 nupkg/
 
